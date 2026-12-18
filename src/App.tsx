@@ -2,7 +2,9 @@ import { FormEvent, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardCheck,
+  Copy,
   Hammer,
+  Mail,
   Minus,
   Package,
   Plus,
@@ -20,11 +22,15 @@ interface CartItem {
   quantity: number;
 }
 
+const SALES_EMAIL = 'sales.diehltools@gmail.com';
+
 interface OrderConfirmation {
   reference: string;
   company: string;
   totalUsd: number;
   itemCount: number;
+  mailtoUrl: string;
+  emailBody: string;
 }
 
 const formatUsd = (amount: number) =>
@@ -117,15 +123,48 @@ export default function App() {
   function handleSubmitOrder(e: FormEvent) {
     e.preventDefault();
     const ref = `DT-PO-${Math.floor(100000 + Math.random() * 900000)}`;
+    const lines = cart.map(
+      (item) =>
+        `- ${item.product.name} (${item.product.sku}) x ${item.quantity} @ ${formatUsd(
+          item.product.priceUsd
+        )} = ${formatUsd(item.product.priceUsd * item.quantity)}`
+    );
+    const emailBody = [
+      `Hello DIEHLTOOLS Sales Desk,`,
+      ``,
+      `Please process the following purchase request:`,
+      `Reference: ${ref}`,
+      `Company: ${form.company}`,
+      `Contact Name: ${form.contactName}`,
+      `Business Email: ${form.email}`,
+      `Phone / WhatsApp: ${form.phone}`,
+      `Delivery Destination: ${form.destination}`,
+      ``,
+      `Order Items:`,
+      ...lines,
+      ``,
+      `Estimated Subtotal: ${formatUsd(totalUsd)} USD`,
+      form.notes ? `Notes: ${form.notes}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const subject = encodeURIComponent(`DIEHLTOOLS Purchase Request ${ref} - ${form.company}`);
+    const body = encodeURIComponent(emailBody);
+    const mailtoUrl = `mailto:${SALES_EMAIL}?subject=${subject}&body=${body}`;
+
     setConfirmation({
       reference: ref,
       company: form.company,
       totalUsd,
       itemCount: totalItems,
+      mailtoUrl,
+      emailBody,
     });
     setCart([]);
     setCheckoutOpen(false);
     setForm({ company: '', contactName: '', email: '', phone: '', destination: '', notes: '' });
+    window.location.href = mailtoUrl;
   }
 
   return (
@@ -143,7 +182,13 @@ export default function App() {
           </div>
 
           <div className="topbar-actions">
-            <span className="tier-pill">Enterprise Tier · From $10,000 USD</span>
+            <a
+              href={`mailto:${SALES_EMAIL}`}
+              className="tier-pill"
+              style={{ textDecoration: 'none' }}
+            >
+              <Mail size={14} /> {SALES_EMAIL}
+            </a>
             <button
               className="cart-btn"
               onClick={() => {
@@ -313,6 +358,15 @@ export default function App() {
           <span>
             <strong>DIEHLTOOLS</strong> — Heavy Equipment &amp; Precision Tooling
           </span>
+          <span>
+            Direct Sales &amp; Reception:{' '}
+            <a
+              href={`mailto:${SALES_EMAIL}`}
+              style={{ color: '#fcd34d', fontWeight: 600, textDecoration: 'none' }}
+            >
+              {SALES_EMAIL}
+            </a>
+          </span>
           <span>All catalogue pricing starts from $10,000 USD · Freight &amp; inspection on request</span>
         </div>
       </footer>
@@ -412,17 +466,45 @@ export default function App() {
             {confirmation ? (
               <div className="confirmation-box">
                 <strong style={{ display: 'block', fontSize: '1.05rem', marginBottom: '6px' }}>
-                  Purchase Request Logged — {confirmation.reference}
+                  Purchase Request Ready — {confirmation.reference}
                 </strong>
                 <p style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>
                   Thank you, <strong>{confirmation.company}</strong>. Your request for{' '}
                   {confirmation.itemCount} unit(s) totaling{' '}
-                  <strong>{formatUsd(confirmation.totalUsd)}</strong> has been recorded.
+                  <strong>{formatUsd(confirmation.totalUsd)}</strong> is directed to our sales
+                  receptionist at{' '}
+                  <a
+                    href={confirmation.mailtoUrl}
+                    style={{ color: '#065f46', fontWeight: 700 }}
+                  >
+                    {SALES_EMAIL}
+                  </a>
+                  .
                 </p>
-                <p style={{ margin: 0, fontSize: '0.84rem' }}>
-                  Our industrial sales engineers will issue your formal pro-forma invoice and
-                  freight schedule within 48 hours.
+                <p style={{ margin: '0 0 12px', fontSize: '0.84rem' }}>
+                  If your email app did not open automatically, click below to send your order or
+                  copy the summary to email us directly.
                 </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <a
+                    href={confirmation.mailtoUrl}
+                    className="btn btn-amber"
+                    style={{ textDecoration: 'none', width: '100%' }}
+                  >
+                    <Mail size={16} /> Email {SALES_EMAIL}
+                  </a>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ width: '100%' }}
+                    onClick={() => {
+                      navigator.clipboard.writeText(confirmation.emailBody);
+                      notify('Order summary copied to clipboard');
+                    }}
+                  >
+                    <Copy size={15} /> Copy Order Summary
+                  </button>
+                </div>
               </div>
             ) : cart.length === 0 ? (
               <div style={{ color: 'var(--ink-muted)', padding: '32px 0', textAlign: 'center' }}>
@@ -485,6 +567,19 @@ export default function App() {
                     </button>
                   ) : (
                     <form className="quote-form" onSubmit={handleSubmitOrder}>
+                      <div
+                        style={{
+                          background: '#fffbeb',
+                          border: '1px solid #fde68a',
+                          borderRadius: '10px',
+                          padding: '10px 12px',
+                          fontSize: '0.83rem',
+                          color: '#92400e',
+                        }}
+                      >
+                        Your purchase request will be sent directly to our receptionist at{' '}
+                        <strong>{SALES_EMAIL}</strong>.
+                      </div>
                       <label>
                         Company / Organization
                         <input
